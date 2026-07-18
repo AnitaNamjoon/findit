@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /items/{allPaths=**} {
+      // Any authenticated user can view item photos
+      allow read: if request.auth != null;
+
+      // Only university-email users can upload
+      // Hard cap at 500 KB (client compresses to ~200 KB, but allow headroom)
+      allow write: if request.auth != null
+                   && request.auth.token.email.matches('.*@students\.daystar\.ac\.ke')
+                   && request.resource.size < 500 * 1024;
+    }
+  }
+}

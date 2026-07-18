@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ──
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isUniversityEmail() {
+      return isSignedIn() && request.auth.token.email.matches('.*@students\.daystar\.ac\.ke');
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ── Users collection ──
+    match /users/{uid} {
+      // Any authenticated user can read their own profile; admins can read all
+      allow read: if isOwner(uid) || isAdmin();
+      // Users can only write their own profile (signup creates this doc)
+      allow create, update: if isOwner(uid);
+    }
+
+    // ── Items collection ──
+    match /items/{itemId} {
+      // Any authenticated user can read all items (the public feed)
+      allow read: if isSignedIn();
+      // Only university-email users can create items
+      allow create: if isUniversityEmail();
+      // Only the item's owner or an admin can update/delete
+      // (archive, never hard-delete — but rule still permits delete for admin clean-up)
+      allow update, delete: if isOwner(resource.data.reportedBy) || isAdmin();
+    }
+  }
+}
